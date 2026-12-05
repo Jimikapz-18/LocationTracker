@@ -1,14 +1,10 @@
-# .NET build output and local IDE state
-**/bin/
-**/obj/
-.vs/
-*.user
-*.suo
+# Java / Maven build output
+backend/target/
+*.class
+*.log
 
 # Local application configuration and secrets
-LocationTracker/appsettings.json
-LocationTracker/appsettings.Development.json
-LocationTracker/secrets.json
+backend/src/main/resources/application-local.yml
 .env
 .env.*
 !.env.example
@@ -22,5 +18,6 @@ tracker/coverage/
 # Editor and OS files
 .vscode/
 .idea/
+*.iml
 .DS_Store
 Thumbs.db
