@@ -19,7 +19,8 @@ export class Sidebar implements OnInit {
     private router = inject(Router);
 
     currentUser = signal<AuthResponse | null>(null);
-    pendingRequestCount = signal(0);
+    // Read from the shared service so accept/reject anywhere updates the badge immediately
+    pendingRequestCount = this.friendService.pendingRequestCount;
 
     ngOnInit(): void {
         this.currentUser.set(this.authService.getCurrentUser());
@@ -27,9 +28,9 @@ export class Sidebar implements OnInit {
     }
 
     private loadPendingCount(): void {
+        // The service updates pendingRequestCount when the response arrives
         this.friendService.getIncomingFriendRequests().subscribe({
-            next: (requests) => this.pendingRequestCount.set(requests.length),
-            error: () => this.pendingRequestCount.set(0)
+            error: () => console.error('Failed to load pending friend requests')
         });
     }
 

@@ -23,7 +23,7 @@ export class Register {
   toastService = inject(ToastService)
   registerForm = this.formbuilder.group({
     name: ['', Validators.required],
-    userName:['',Validators.required],
+    userName:['',[Validators.required, Validators.maxLength(50)]],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required,Validators.minLength(6)]],
     confirmPassword:['',Validators.required]
@@ -50,9 +50,9 @@ export class Register {
   registerUser(){
     if(this.registerForm.valid){
       const user:RegisterRequest = {
-        name : this.name?.value!,
-        userName:this.userName?.value!,
-        email: this.email?.value?.toLowerCase()!,
+        name : this.name?.value?.trim()!,
+        userName:this.userName?.value?.trim()!,
+        email: this.email?.value?.trim().toLowerCase()!,
         password: this.password?.value!
       };
       this.authService.register(user).subscribe({
@@ -63,6 +63,14 @@ export class Register {
         error:(err:HttpErrorResponse) => {
           if(err.error?.message){
             this.toastService.error(err.error.message);
+          }
+          else if(err.error?.errors){
+            // ASP.NET model-validation (400) responses use { errors: { field: [msg] } }
+            const first = Object.values(err.error.errors as Record<string,string[]>)[0]?.[0];
+            this.toastService.error(first ?? "Please check the form and try again");
+          }
+          else if(err.status === 0){
+            this.toastService.error("Cannot reach the server. Is the API running?");
           }
           else{
             this.toastService.error("Unexpected error occurred");

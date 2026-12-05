@@ -69,6 +69,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<IFriendService,FriendService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService,CurrentUserService>();
+// Tracks who is connected to the location hub ("online now")
+builder.Services.AddSingleton<PresenceTracker>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -78,7 +80,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// In development the Angular app calls the plain-HTTP endpoint; redirecting a CORS
+// preflight to HTTPS makes the browser reject the request.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("AllowAngularApp");
 app.UseAuthentication();
 app.UseAuthorization();

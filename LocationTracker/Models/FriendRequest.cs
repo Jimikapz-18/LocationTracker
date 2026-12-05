@@ -5,7 +5,7 @@ namespace LocationTracker.Models
 {
     public class FriendRequest
     {
-        public Guid Id { get; set; } = new Guid();
+        public Guid Id { get; set; } = Guid.NewGuid();
         public Guid SenderId { get; set; }
         public Guid ReceiverId { get; set; }
         public FriendRequestStatus Status { get; set; } = FriendRequestStatus.Pending;

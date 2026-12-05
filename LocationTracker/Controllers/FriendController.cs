@@ -1,5 +1,4 @@
-﻿using Azure.Core;
-using LocationTracker.Contracts;
+﻿using LocationTracker.Contracts;
 using LocationTracker.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

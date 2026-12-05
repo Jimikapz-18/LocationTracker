@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { debounceTime, distinctUntilChanged, filter, of, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { FriendService } from '../../services/friend.service';
 import { SearchUserResponse } from '../../interface/dtos/search-user-resposne';
 import { FriendStatus } from '../../interface/dtos/friend-status';
@@ -38,7 +38,13 @@ export class AddFriend {
             return of([]);
           }
           this.searched.set(true);
-          return this.friendService.searchUsers(term.trim());
+          // Catch here so one failed request doesn't complete the stream and kill search
+          return this.friendService.searchUsers(term.trim()).pipe(
+            catchError(() => {
+              this.toastService.error('Search failed. Please try again.');
+              return of([]);
+            })
+          );
         }),
       )
       .subscribe((res) => {

@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from "@angular/common/http";
-import { inject, Injectable } from "@angular/core";
+import { inject, Injectable, signal } from "@angular/core";
+import { tap } from "rxjs";
 import {ApiURL} from '../../environment/environment'
 import { SearchUserResponse } from "../interface/dtos/search-user-resposne";
 import { FriendStatus } from "../interface/dtos/friend-status";
@@ -11,6 +12,14 @@ import { IncomingFriendRequest } from "../interface/dtos/incoming-friend-request
 export class FriendService{
     private http = inject(HttpClient);
     private baseUrl = ApiURL; 
+
+    // Shared count of pending incoming requests (drives the red badge in the sidebar)
+    private _pendingRequestCount = signal(0);
+    readonly pendingRequestCount = this._pendingRequestCount.asReadonly();
+
+    private decrementPendingCount(){
+        this._pendingRequestCount.update(c => Math.max(0, c - 1));
+    }
     searchUsers(searchText:string){
         let queryParams = new HttpParams();
         queryParams = queryParams.append("username",searchText);
@@ -38,14 +47,15 @@ export class FriendService{
     rejectFriendRequst(senderId:string){
         return this.http.post(`${this.baseUrl}/api/friend/request/reject`,{
            senderId:senderId
-        });
+        }).pipe(tap(() => this.decrementPendingCount()));
     }
     acceptFriendRequst(senderId:string){
         return this.http.post(`${this.baseUrl}/api/friend/request/accept`,{
            senderId:senderId
-        });
+        }).pipe(tap(() => this.decrementPendingCount()));
     }
     getIncomingFriendRequests(){
-        return this.http.get<IncomingFriendRequest[]>(`${this.baseUrl}/api/friend/incomingrequests`);
+        return this.http.get<IncomingFriendRequest[]>(`${this.baseUrl}/api/friend/incomingrequests`)
+            .pipe(tap(requests => this._pendingRequestCount.set(requests.length)));
     }
 }

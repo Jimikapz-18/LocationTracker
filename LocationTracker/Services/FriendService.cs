@@ -18,7 +18,10 @@ namespace LocationTracker.Services
         }
         public async Task<bool> SendFriendRequest(Guid senderId, Guid receiverId)
         {
-            if (senderId == receiverId) return false;
+            if (senderId == Guid.Empty || senderId == receiverId) return false;
+            // Without this, a bad/unknown receiverId hits the FK constraint and surfaces as a 500
+            var receiverExists = await _context.Users.AnyAsync(u => u.Id == receiverId);
+            if (!receiverExists) return false;
             var alreadyExists = await _context.FriendRequests
             .AnyAsync(fr =>
                 (fr.SenderId == senderId && fr.ReceiverId == receiverId) ||
@@ -67,7 +70,9 @@ namespace LocationTracker.Services
                 {
                     SenderId = fr.SenderId,
                     SenderUserName = fr.Sender.UserName,
-                    RequestedAt = fr.RequestedAt
+                    // SQL Server datetime2 comes back as Kind=Unspecified; mark it UTC so the
+                    // JSON carries a 'Z' and the browser doesn't read it as local time
+                    RequestedAt = DateTime.SpecifyKind(fr.RequestedAt, DateTimeKind.Utc)
                 })
                 .ToListAsync();
         }
@@ -94,9 +99,14 @@ namespace LocationTracker.Services
 
         public async Task<List<UserDto>> SearchUser(string username)
         {
+            // An empty term would match (and return) every user in the database
+            if (string.IsNullOrWhiteSpace(username)) return new List<UserDto>();
+            var term = username.Trim();
             var currentUserId = _currentUserService.UserId;
             var users = await _context.Users
-                .Where(u => u.UserName.Contains(username) && u.Id != currentUserId)
+                .Where(u => u.UserName.Contains(term) && u.Id != currentUserId)
+                .OrderBy(u => u.UserName)
+                .Take(20)
                 .Select(u => new UserDto
                 {
                     Id = u.Id,

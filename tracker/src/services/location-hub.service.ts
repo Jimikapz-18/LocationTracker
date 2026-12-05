@@ -36,6 +36,22 @@ export class LocationHubService {
             .withAutomaticReconnect()
             .build();
 
+        // Live update from a friend who is online right now
+        this.hubConnection.on('FriendsLocationsUpdated', (location: LocationUpdate) => {
+            this.cacheAndEmit({ ...location, isOnline: true });
+        });
+
+        // Sent once per connection: last saved location of every friend, online or offline
+        this.hubConnection.on('FriendsLastKnownLocations', (locations: LocationUpdate[]) => {
+            locations.forEach(location => this.cacheAndEmit(location));
+        });
+
+        // A friend opened or closed the app
+        this.hubConnection.on('FriendPresenceChanged', (presence: { userId: string; isOnline: boolean }) => {
+            const cached = this.friendCache.get(presence.userId);
+            if (cached) this.cacheAndEmit({ ...cached, isOnline: presence.isOnline });
+        });
+
         this.hubConnection.start()
             .then(() => {
                 console.log('SignalR connected');
@@ -43,11 +59,11 @@ export class LocationHubService {
                 this.sendInterval = setInterval(() => this.sendLocationNow(), 30_000);
             })
             .catch(console.error);
+    }
 
-        this.hubConnection.on('FriendsLocationsUpdated', (location: LocationUpdate) => {
-            this.friendCache.set(location.userId, location);
-            this.locationSubject.next(location);
-        });
+    private cacheAndEmit(location: LocationUpdate): void {
+        this.friendCache.set(location.userId, location);
+        this.locationSubject.next(location);
     }
 
     /** Snapshot of all friend locations received so far */
@@ -87,6 +103,7 @@ export class LocationHubService {
     }
 
     private transmit(lat: number, lng: number): void {
+        if (this.hubConnection?.state !== signalR.HubConnectionState.Connected) return;
         this.hubConnection.invoke('SendLocation', lat, lng)
             .then(() => this.emitSelf(lat, lng))
             .catch(err => console.error('Error sending location', err));
@@ -111,5 +128,8 @@ export class LocationHubService {
             this.sendInterval = undefined;
         }
         this.hubConnection?.stop();
+        // Service is a singleton: drop the previous user's data so it doesn't leak into the next login
+        this.friendCache.clear();
+        this.selfCache = null;
     }
 }

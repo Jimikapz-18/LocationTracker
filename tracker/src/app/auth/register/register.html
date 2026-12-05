@@ -57,7 +57,12 @@
           <label class="form-label">Username</label>
           <input formControlName="userName" class="form-input" placeholder="johndoe" autocomplete="username"/>
           @if(userName?.invalid && (userName?.touched || userName?.dirty)){
-            <div class="form-error">Username is required</div>
+            @if(userName?.hasError('required')){
+              <div class="form-error">Username is required</div>
+            }
+            @if(userName?.hasError('maxlength')){
+              <div class="form-error">Maximum 50 characters</div>
+            }
           }
         </div>
 

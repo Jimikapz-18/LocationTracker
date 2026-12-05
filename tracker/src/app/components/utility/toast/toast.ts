@@ -10,11 +10,14 @@ import { ToastConfig, ToastService } from '../../../../services/toast.service';
 export class Toast implements OnInit {
   toastService = inject(ToastService);
   toastConfig: ToastConfig | null = null;
+  private hideTimer?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {
     this.toastService.toastState$.subscribe(config => {
       this.toastConfig = config;
-      setTimeout(() => { this.toastConfig = null; }, 3200);
+      // Reset the timer so an earlier toast's timeout doesn't hide a newer toast early
+      clearTimeout(this.hideTimer);
+      this.hideTimer = setTimeout(() => { this.toastConfig = null; }, 3200);
     });
   }
 }
