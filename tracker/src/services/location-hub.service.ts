@@ -1,15 +1,21 @@
 import { inject, Injectable } from "@angular/core";
-import * as signalR from '@microsoft/signalr';
+import { Client, IMessage } from '@stomp/stompjs';
 import { Subject } from "rxjs";
 import { AuthService } from "./auth.service";
 import { LocationUpdate } from "../interface/dtos/location-update";
 import { ApiURL, production } from "../../environment/environment";
 
+/**
+ * Real-time location sharing over STOMP/WebSocket with the Spring Boot API.
+ * - Connects to `${ApiURL}/ws`, authenticating the CONNECT frame with the JWT.
+ * - Publishes own position to `/app/location`.
+ * - Receives friends' positions on `/user/queue/locations`.
+ */
 @Injectable({
     providedIn: 'root'
 })
 export class LocationHubService {
-    private hubConnection!: signalR.HubConnection;
+    private stompClient?: Client;
     private friendCache = new Map<string, LocationUpdate>();
     private selfCache: LocationUpdate | null = null;
 
@@ -27,27 +33,29 @@ export class LocationHubService {
 
     startConnection(): void {
         const token = this.authService.getToken();
-        if (!token) return;
+        if (!token || this.stompClient?.active) return;
 
-        this.hubConnection = new signalR.HubConnectionBuilder()
-            .withUrl(`${ApiURL}/hubs/location`, {
-                accessTokenFactory: () => token
-            })
-            .withAutomaticReconnect()
-            .build();
-
-        this.hubConnection.start()
-            .then(() => {
-                console.log('SignalR connected');
+        this.stompClient = new Client({
+            brokerURL: `${ApiURL.replace(/^http/, 'ws')}/ws`,
+            connectHeaders: { Authorization: `Bearer ${token}` },
+            reconnectDelay: 5_000,
+            onConnect: () => {
+                console.log('WebSocket (STOMP) connected');
+                this.stompClient!.subscribe('/user/queue/locations', (message: IMessage) => {
+                    const location: LocationUpdate = JSON.parse(message.body);
+                    this.friendCache.set(location.userId, location);
+                    this.locationSubject.next(location);
+                });
                 this.sendLocationNow();
-                this.sendInterval = setInterval(() => this.sendLocationNow(), 30_000);
-            })
-            .catch(console.error);
-
-        this.hubConnection.on('FriendsLocationsUpdated', (location: LocationUpdate) => {
-            this.friendCache.set(location.userId, location);
-            this.locationSubject.next(location);
+                if (!this.sendInterval) {
+                    this.sendInterval = setInterval(() => this.sendLocationNow(), 30_000);
+                }
+            },
+            onStompError: frame => console.error('STOMP error', frame.headers['message'], frame.body),
+            onWebSocketError: event => console.error('WebSocket error', event)
         });
+
+        this.stompClient.activate();
     }
 
     /** Snapshot of all friend locations received so far */
@@ -87,9 +95,16 @@ export class LocationHubService {
     }
 
     private transmit(lat: number, lng: number): void {
-        this.hubConnection.invoke('SendLocation', lat, lng)
-            .then(() => this.emitSelf(lat, lng))
-            .catch(err => console.error('Error sending location', err));
+        if (!this.stompClient?.connected) return;
+        try {
+            this.stompClient.publish({
+                destination: '/app/location',
+                body: JSON.stringify({ latitude: lat, longitude: lng })
+            });
+            this.emitSelf(lat, lng);
+        } catch (err) {
+            console.error('Error sending location', err);
+        }
     }
 
     private emitSelf(lat: number, lng: number): void {
@@ -110,6 +125,7 @@ export class LocationHubService {
             clearInterval(this.sendInterval);
             this.sendInterval = undefined;
         }
-        this.hubConnection?.stop();
+        this.stompClient?.deactivate();
+        this.stompClient = undefined;
     }
 }

@@ -1,0 +1,8 @@
+package com.locationtracker.dto;
+
+import java.util.UUID;
+
+import jakarta.validation.constraints.NotNull;
+
+public record AcceptFriendRequestDto(@NotNull UUID senderId) {
+}

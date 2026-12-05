@@ -1,2 +1,2 @@
-export const ApiURL = "https://localhost:7137";
+export const ApiURL = "http://localhost:8080";
 export const production = false;

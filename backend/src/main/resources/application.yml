@@ -1,0 +1,41 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: location-tracker-api
+  datasource:
+    # Set these with environment variables; never commit real credentials.
+    url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=LocationTracker;encrypt=true;trustServerCertificate=true}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # "update" creates/updates tables on startup; use "validate" with a migration tool in production.
+      ddl-auto: ${DDL_AUTO:update}
+      naming:
+        # Keep the exact table/column names (Users, UserName, ...) so an existing database still works.
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        type:
+          preferred_instant_jdbc_type: TIMESTAMP
+        use_nationalized_character_data: true
+
+jwt:
+  # At least 32 characters. Set with the JWT_KEY environment variable.
+  key: ${JWT_KEY:}
+  issuer: LiveTracker
+  audience: LiveTrackerClient
+  expiration: 30d
+
+app:
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:4200}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
