@@ -21,3 +21,15 @@ tracker/coverage/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Visual Studio / .NET leftovers.
+# The old backend is gone from master but still lives in history and on the
+# dotnet-presence-wip branch, so keep ignoring its build output and secrets.
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+LocationTracker/appsettings.json
+LocationTracker/appsettings.Development.json
+LocationTracker/secrets.json
