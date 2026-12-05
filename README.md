@@ -2,6 +2,8 @@
 
 LocationTracker is a real-time location sharing application. The Angular client provides account registration and login, friend requests, and a map for viewing friends' live locations. The Spring Boot API handles authentication and friend management, and pushes live location updates to each user's friends over WebSocket (STOMP).
 
+The API was originally ASP.NET Core 8 (EF Core + SignalR) and has been ported to Spring Boot. The REST routes, JSON shapes, database schema and BCrypt password hashes are unchanged, so the Angular client is the same apart from its real-time service, which now speaks STOMP instead of SignalR.
+
 ## Technology
 
 - Angular 20, TypeScript, Bootstrap, and Leaflet
@@ -77,12 +79,44 @@ Real-time channel: connect to `ws://localhost:8080/ws` with an `Authorization: B
 
 ```bash
 cd backend
-mvn test            # integration tests on an in-memory H2 database
+mvn test            # 11 integration tests on an in-memory H2 database, no SQL Server needed
 mvn package         # builds target/location-tracker-api-1.0.0.jar
 
 cd ../tracker
+npm ci
 npm run build
 ```
+
+The backend tests cover the auth and friend-request workflow through MockMvc, and the STOMP channel
+against a real server port — including that a location update reaches an accepted friend, that a
+non-friend receives nothing, and that a CONNECT frame with a missing or forged token is rejected.
+
+### Trying the API without SQL Server
+
+H2 is a test-scoped dependency, so `mvn spring-boot:run` cannot use it. To start the app on an
+in-memory database instead:
+
+```bash
+cd backend
+mvn test-compile
+mvn dependency:build-classpath -Dmdep.outputFile=cp.txt -Dmdep.includeScope=test
+java -cp "target/classes:target/test-classes:$(cat cp.txt)" \
+     com.locationtracker.LocationTrackerApplication --spring.profiles.active=test
+```
+
+On Windows, use `;` instead of `:` as the classpath separator. The `test` profile supplies the H2 URL
+and a throwaway signing key, so no environment variables are needed. Data is discarded on shutdown.
+
+## Status
+
+Verified on 2026-12-05 with JDK 21, Maven 3.9 and Node 24:
+
+- `mvn test` — build succeeds, 11/11 tests pass
+- `tsc --noEmit` and `ng build --configuration development` — both pass
+- End to end in a browser against the API on H2 — register, login, the live map (STOMP connects and the
+  marker updates), user search, friendship status and sending a friend request all work
+
+Running against a real SQL Server instance has not been tested yet.
 
 ## Project layout
 

@@ -27,15 +27,38 @@ cd backend && mvn spring-boot:run  # needs JWT_KEY (32+ chars) and SQL Server en
 cd tracker && npm install && npm start
 ```
 
-## Verification status (important)
-- Angular client: `ng build --configuration development` and `tsc --noEmit` pass.
-- Backend: written in an environment without Maven Central access, so it has **never been compiled or run**.
-  All files pass a Java syntax parser and internal imports resolve. First job: run `mvn test`, fix any
-  compile/test failures, then run the app against SQL Server and try the Angular client end to end.
-- Tests: `ApiIntegrationTest` (MockMvc auth + friend workflow), `LocationServiceTest`,
-  `LocationWebSocketTest` (real port, STOMP, friends-only delivery, token rejection).
+## Verification status
+Verified on 2026-12-05 (JDK 21, Maven 3.9, Node 24). No source changes were needed — it compiled and
+went green on the first run.
+
+- Backend: `mvn test` → **BUILD SUCCESS, 11/11 tests pass**, no compiler warnings.
+  (`ApiIntegrationTest` MockMvc auth + friend workflow, `LocationServiceTest`,
+  `LocationWebSocketTest` real port + STOMP + friends-only delivery + token rejection.)
+- Angular client: `tsc --noEmit -p tsconfig.app.json` and `ng build --configuration development` both pass.
+- End to end in a browser, API on H2 + `ng serve`: register, login, map loads, console logs
+  `WebSocket (STOMP) connected`, own marker appears, user search, friendship status and
+  send-friend-request all work; recipient sees the request on `/api/friend/incomingrequests`.
+  No console errors on any route.
+- **Not yet verified:** a run against a real SQL Server instance. The entity mapping targets the old
+  EF Core table/column names, but no live SQL Server database has been opened with it.
+
+### Running the API without SQL Server
+H2 is a test-scoped dependency, so `spring-boot:run` cannot use it. To start the app on H2:
+
+```bash
+cd backend
+mvn test-compile
+mvn dependency:build-classpath -Dmdep.outputFile=cp.txt -Dmdep.includeScope=test
+java -cp "target/classes:target/test-classes:$(cat cp.txt)" \
+     com.locationtracker.LocationTrackerApplication --spring.profiles.active=test
+```
+
+(On Windows use `;` as the classpath separator.) The `test` profile supplies the in-memory H2 URL and a
+throwaway `jwt.key`, so no environment variables are needed.
 
 ## Next steps
-1. `mvn test` until green.
-2. Manual end-to-end run (two browsers, two accounts, become friends, see live markers).
-3. Merge `spring-boot-backend` into `main` once both pass.
+1. Run against a real SQL Server instance and confirm the existing tables/rows still load.
+2. Merge `spring-boot-backend` into `master` once that passes.
+3. The in-progress .NET online-presence work (`PresenceTracker`, `FriendPresenceResponse`, the
+   `LocationHub` and Angular changes around it) is **not** part of this port. It needs reimplementing
+   on top of STOMP if it is still wanted.
